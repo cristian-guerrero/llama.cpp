@@ -1,0 +1,134 @@
+syntax = "proto3";
+package llama.grpc;
+
+service LlamaService {
+  // Health check
+  rpc Health(HealthRequest) returns (HealthResponse);
+
+  // Tokenize / Detokenize
+  rpc Tokenize(TokenizeRequest) returns (TokenizeResponse);
+  rpc Detokenize(DetokenizeRequest) returns (DetokenizeResponse);
+
+  // Embeddings with multimodal support (unary)
+  rpc Embeddings(EmbeddingsRequest) returns (EmbeddingsResponse);
+
+  // Text completion (server-side streaming)
+  // prompt should be raw text (for chat, apply template client-side first)
+  rpc Complete(CompleteRequest) returns (stream CompletionChunk);
+
+  // Chat completion (server-side streaming)
+  // prompt should be already rendered with the chat template client-side.
+  // messages/sampling params are included for reference/documentation.
+  rpc ChatComplete(ChatCompleteRequest) returns (stream ChatChunk);
+}
+
+// --- Health ---
+
+message HealthRequest {}
+message HealthResponse {
+  bool ok = 1;
+  string status = 2;
+}
+
+// --- Tokenize ---
+
+message TokenizeRequest {
+  string content = 1;
+  bool add_special = 2;
+  bool parse_special = 3;
+}
+
+message TokenizeResponse {
+  repeated int32 tokens = 1;
+}
+
+message DetokenizeRequest {
+  repeated int32 tokens = 1;
+}
+
+message DetokenizeResponse {
+  string text = 1;
+}
+
+// --- Embeddings ---
+
+message ImageData {
+  bytes data = 1;
+  string mime_type = 2;
+}
+
+message EmbeddingsRequest {
+  string content = 1;
+  repeated ImageData images = 10;
+}
+
+message EmbeddingsResponse {
+  repeated float embedding = 1 [packed = true];
+}
+
+// --- Text Completion ---
+
+message CompleteRequest {
+  string prompt = 1;
+  repeated ImageData images = 10;
+
+  // Sampling parameters
+  float temperature = 20;
+  int32 n_predict = 21;
+  repeated string stop = 22;
+  float top_p = 23;
+  int32 top_k = 24;
+  float repeat_penalty = 25;
+  int32 seed = 26;
+  float presence_penalty = 27;
+  float frequency_penalty = 28;
+  float min_p = 29;
+  float typical_p = 30;
+  int32 n_keep = 31;
+  int32 n_discard = 32;
+  bool cache_prompt = 33;
+  // When true, adds thinking trigger tokens to let the model reason before answering
+  // When false (default), the model responds directly without reasoning
+  bool enable_thinking = 34;
+}
+
+message CompletionChunk {
+  string text = 1;
+  bool stop = 2;
+  string stop_reason = 3;
+  int32 tokens_evaluated = 10;
+  int32 tokens_predicted = 11;
+  float decode_ms = 12;
+}
+
+// --- Chat Completion ---
+// prompt must be rendered with the chat template before sending.
+// Example: "<|im_start|>user\nHello<|im_end|>\n<|im_start|>assistant\n"
+
+message ChatCompleteRequest {
+  string prompt = 1;
+  repeated ImageData images = 10;
+
+  // Sampling parameters
+  float temperature = 20;
+  int32 n_predict = 21;
+  repeated string stop = 22;
+  float top_p = 23;
+  int32 top_k = 24;
+  float repeat_penalty = 25;
+  int32 seed = 26;
+  float presence_penalty = 27;
+  float frequency_penalty = 28;
+  float min_p = 29;
+  string model = 30;
+  // When true, adds thinking trigger tokens to let the model reason before answering
+  // When false (default), the model responds directly without reasoning
+  bool enable_thinking = 31;
+}
+
+message ChatChunk {
+  string delta_content = 1;
+  string finish_reason = 2;
+  int32 tokens_predicted = 10;
+  float decode_ms = 11;
+}
